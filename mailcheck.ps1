@@ -38,7 +38,9 @@ if ($login.ok) {
     $caps = (Cmd 'CAPABILITY').lines -join ' '
     $out.ACL = if ($caps -match '\bACL\b') { 'si' } else { 'no (el servidor no da permisos por carpeta)' }
     if ($caps -match '\bACL\b') { $mr = Cmd 'MYRIGHTS INBOX'; $out.'Permisos en INBOX' = (($mr.lines | ? { $_ -like '* MYRIGHTS*' }) -replace '^\* MYRIGHTS \S+ ', '') }
-    $out.Carpetas = @((Cmd 'LIST "" "*"').lines | ? { $_ -like '* LIST*' }).Count
+    $names = @((Cmd 'LIST "" "*"').lines | ? { $_ -like '* LIST*' } | % { if ($_ -match ' "([^"]*)"$') { $matches[1] } elseif ($_ -match ' (\S+)$') { $matches[1] } })
+    $out.Carpetas = $names.Count
+    $out.'Correos por carpeta' = ($names | % { $s = Cmd ('STATUS "' + $_ + '" (MESSAGES)'); $m = (($s.lines -join ' ') -replace '.*MESSAGES (\d+).*', '$1'); "$_ $m" }) -join ', '
     $st = Cmd 'STATUS INBOX (MESSAGES UNSEEN RECENT)'
     $out.'INBOX' = (($st.lines | ? { $_ -like '* STATUS*' }) -replace '^\* STATUS \S+ ', '')
     $ex = Cmd 'EXAMINE INBOX'   # solo lectura: no marca nada como leido
@@ -47,6 +49,11 @@ if ($login.ok) {
         $f = Cmd 'FETCH * (INTERNALDATE)'   # solo la fecha de llegada del ultimo correo; FETCH de INTERNALDATE no marca como leido
         $out.'Ultimo correo llego' = (($f.lines | ? { $_ -match 'INTERNALDATE' }) -replace '.*INTERNALDATE "([^"]+)".*', '$1')
     } else { $out.'Ultimo correo llego' = '(INBOX vacio)' }
+    # Cuantos correos llegaron cada dia de la ultima semana (SEARCH devuelve solo numeros)
+    $en = [Globalization.CultureInfo]::InvariantCulture
+    $out.'Llegadas por dia (INBOX)' = (0..6 | % { $d = (Get-Date).Date.AddDays(-$_); $sr = Cmd ('SEARCH ON ' + $d.ToString('d-MMM-yyyy', $en)); $c = @((($sr.lines | ? { $_ -like '* SEARCH*' }) -replace '^\* SEARCH ?', '').Split(' ') | ? { $_ }).Count; $d.ToString('dd/MM') + ' ' + $c }) -join ', '
+    $old = Cmd ('SEARCH BEFORE ' + (Get-Date).Date.AddDays(-6).ToString('d-MMM-yyyy', $en))
+    $out.'Mas antiguos (INBOX)' = @((($old.lines | ? { $_ -like '* SEARCH*' }) -replace '^\* SEARCH ?', '').Split(' ') | ? { $_ }).Count
 }
 [void](Cmd 'LOGOUT'); $ssl.Dispose(); $client.Dispose()
 Write-Host "`n== Resultado (sin datos de correos; se puede mandar)" -ForegroundColor Cyan
