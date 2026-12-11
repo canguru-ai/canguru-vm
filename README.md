@@ -32,3 +32,9 @@ The person who started you has an administrator PowerShell open and will tell yo
    (100.64.0.0/10).
 3. Installs Tailscale and joins canguru.ai's network as `canguru-<client>`, tagged `tag:<client>`. That tag reaches
    nothing of canguru.ai's; only canguru.ai can reach this VM.
+
+## mailcheck.ps1: read-only check of one mailbox
+`irm https://raw.githubusercontent.com/canguru-ai/canguru-vm/main/mailcheck.ps1 | iex` asks for the mailbox and its
+password (hidden) and prints: the server, TLS, whether the login works, the mailbox rights (if the server has ACL), the
+number of folders, the INBOX counts and the arrival date of the newest message. It reads no message (no subject, sender
+or body), selects the INBOX read-only (EXAMINE) and saves nothing.
